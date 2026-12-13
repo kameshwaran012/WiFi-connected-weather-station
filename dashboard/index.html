@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ESP32 Weather Station Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body{font-family:Arial,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:20px}
+  h1{text-align:center}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+  .card,.panel{background:#1e293b;border-radius:14px;padding:16px}
+  .value{font-size:32px;font-weight:bold}
+  .panel{margin-top:16px} canvas{max-height:320px}
+  input,button{padding:10px;border-radius:8px;border:0}
+</style>
+</head>
+<body>
+<h1>🌦️ ESP32 Weather Station</h1>
+<p style="text-align:center">
+  ESP32 address:
+  <input id="host" placeholder="192.168.1.50" size="18">
+  <button onclick="connect()">Connect</button>
+  <span id="status">Demo mode</span>
+</p>
+<div class="cards">
+  <div class="card">Temperature<div class="value" id="temp">-- °C</div></div>
+  <div class="card">Humidity<div class="value" id="hum">-- %</div></div>
+  <div class="card">Pressure<div class="value" id="press">-- hPa</div></div>
+</div>
+<div class="panel"><canvas id="chart"></canvas></div>
+<script>
+let base = '';
+let demoSecond = 0;
+const chart = new Chart(document.getElementById('chart'), {
+  type:'line',
+  data:{labels:[],datasets:[
+    {label:'Temperature °C',data:[],borderColor:'#f97316',tension:.3},
+    {label:'Humidity %',data:[],borderColor:'#38bdf8',tension:.3},
+    {label:'Pressure hPa',data:[],borderColor:'#4ade80',tension:.3,yAxisID:'y1'}
+  ]},
+  options:{responsive:true,scales:{y1:{position:'right',grid:{drawOnChartArea:false}}}}
+});
+function connect(){
+  const host=document.getElementById('host').value.trim();
+  base = host ? 'http://' + host : '';
+  document.getElementById('status').textContent = base ? 'Connected mode' : 'Demo mode';
+  refresh();
+}
+function demoRows(){
+  demoSecond += 5;
+  return Array.from({length:30},(_,i)=>{
+    const t=demoSecond+i*5;
+    return {timestamp_ms:t*1000,
+      temperature_c:+(29+3*Math.sin(t/30)).toFixed(2),
+      humidity_percent:+(62+12*Math.sin(t/45)).toFixed(1),
+      pressure_hpa:+(1012+4*Math.sin(t/90)).toFixed(2)};
+  });
+}
+async function refresh(){
+  let rows;
+  try {
+    rows = base ? await (await fetch(base + '/api/history')).json() : demoRows();
+  } catch(e) {
+    document.getElementById('status').textContent='Cannot reach ESP32; showing demo';
+    rows = demoRows();
+  }
+  if(!rows.length) return;
+  const last=rows[rows.length-1];
+  document.getElementById('temp').textContent=(last.temperature_c ?? '--')+' °C';
+  document.getElementById('hum').textContent=(last.humidity_percent ?? '--')+' %';
+  document.getElementById('press').textContent=(last.pressure_hpa ?? '--')+' hPa';
+  chart.data.labels=rows.map(r=>Math.round(r.timestamp_ms/1000)+'s');
+  chart.data.datasets[0].data=rows.map(r=>r.temperature_c);
+  chart.data.datasets[1].data=rows.map(r=>r.humidity_percent);
+  chart.data.datasets[2].data=rows.map(r=>r.pressure_hpa);
+  chart.update();
+}
+refresh(); setInterval(refresh,5000);
+</script>
+</body>
+</html>
