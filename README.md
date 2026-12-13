@@ -144,4 +144,4 @@ week3-esp32-weather-station/
 
 ## Author
 
-COOL — Embedded Systems Internship, Week 3 Mini Project
+Kameshwaran M, BE Electronics and Communication Engineering
